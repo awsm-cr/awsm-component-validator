@@ -1,30 +1,45 @@
 require "awsm-component-ast"
 
+# WebAssembly Component Model validation utilities.
+#
+# Provides semantic validation for parsed WebAssembly Component Model ASTs
+# (`ComponentAST::Component`), verifying index bounds, naming uniqueness,
+# resource type references, and structural invariants across component sections.
+#
+# ```
+# require "awsm-component-validator"
+#
+# component = Awsm::Component::ComponentAST::Component.new
+# validator = Awsm::Component::Validator.new(component)
+# validator.validate # => true
+# ```
 module Awsm::Component
-  # Validator for WebAssembly Component Model.
+  # Validator for WebAssembly Component Model ASTs.
   #
   # Ensures parsed components are well-formed according to the Component Model specification.
   # Validation checks include:
   # - Index bounds checking (all indices reference valid items)
-  # - Type compatibility
-  # - No duplicate names in exports, parameters, etc.
-  # - Proper resource type usage
-  # - Valid canonical function configurations
+  # - Type compatibility and resource type verification
+  # - No duplicate names in exports, function parameters, instantiation arguments, or inline exports
+  # - Proper resource type destructor and canonical operation references
+  # - Valid alias targets and start section function references
   #
   # ## Validation Process
   #
   # The validator performs multiple passes over the component structure:
-  # 1. **Type validation**: Ensure type definitions are well-formed
+  # 1. **Type validation**: Ensure function and resource type definitions are well-formed
   # 2. **Import validation**: Check import descriptors reference valid types
-  # 3. **Export validation**: Check for duplicate names and valid indices
-  # 4. **Instance validation**: Verify instantiation arguments
-  # 5. **Canonical validation**: Check lift/lower/resource operations
+  # 3. **Export validation**: Check for duplicate names and valid item indices
+  # 4. **Instance validation**: Verify component indices and duplicate argument/export names
+  # 5. **Alias validation**: Verify outer alias counts and instance export targets
+  # 6. **Canonical validation**: Check lift, lower, and resource operations
+  # 7. **Start validation**: Verify the start section references a valid canonical function
   #
   # ## Usage
   #
   # ```
-  # component = parser.parse(bytes)
-  # validator = Validator.new(component)
+  # component = Awsm::Component::ComponentAST::Component.new
+  # validator = Awsm::Component::Validator.new(component)
   # if validator.validate
   #   puts "Component is valid"
   # else
@@ -34,24 +49,39 @@ module Awsm::Component
   #
   # ## Error Reporting
   #
-  # Validation errors are accumulated in the `errors` array. Each error
-  # includes context about where the validation failed (e.g., "Type 3: ...").
+  # Validation errors are accumulated in the `#errors` array. Each error
+  # includes context about where the validation failed (e.g., `"Type 3: ..."`).
   class Validator
     @component : ComponentAST::Component
     @errors : Array(String)
 
+    # Creates a new validator for the given WebAssembly component AST.
+    #
+    # Initializes an empty error list. Call `#validate` to execute all
+    # validation checks against `component`.
+    #
+    # Parameters:
+    # - `component`: The `ComponentAST::Component` instance to validate.
     def initialize(@component : ComponentAST::Component)
       @errors = [] of String
     end
 
-    # Validate the component.
+    # Validates the component against WebAssembly Component Model rules.
     #
-    # Runs all validation checks and returns `true` if the component is
-    # well-formed, `false` otherwise.
+    # Clears any previously recorded errors, runs all validation passes
+    # (types, imports, exports, instances, aliases, canonicals, and start
+    # section), and records descriptive messages in `#errors` for any
+    # violations found.
     #
-    # Use `#errors` to get detailed error messages after validation fails.
+    # Returns `true` if the component is valid (no errors recorded), or
+    # `false` if one or more validation errors were detected.
     #
-    # Returns `true` if valid, `false` if any validation errors were found.
+    # ```
+    # validator = Awsm::Component::Validator.new(component)
+    # unless validator.validate
+    #   STDERR.puts validator.errors.join("\n")
+    # end
+    # ```
     def validate : Bool
       @errors.clear
 
@@ -66,7 +96,15 @@ module Awsm::Component
       @errors.empty?
     end
 
-    # Get validation errors
+    # Returns the list of validation error messages collected during the most
+    # recent `#validate` call.
+    #
+    # Each entry describes a specific validation failure along with its
+    # section and index or name context (for example,
+    # `"Export 'test': Invalid type index 0"`).
+    #
+    # Returns an `Array(String)` of error messages, or an empty array if
+    # `#validate` has not been called or succeeded with no errors.
     def errors : Array(String)
       @errors
     end
