@@ -1,0 +1,19 @@
+name: awsm-component-validator
+version: 0.1.0
+
+authors:
+  - Stephen Belanger <admin@stephenbelanger.com>
+
+crystal: '>= 1.18.2'
+
+dependencies:
+  awsm-component-ast:
+    github: awsm-cr/awsm-component-ast
+  awsm-validator:
+    github: awsm-cr/awsm-validator
+
+development_dependencies:
+  awsm-component-wasm:
+    github: awsm-cr/awsm-component-wasm
+
+license: MIT
