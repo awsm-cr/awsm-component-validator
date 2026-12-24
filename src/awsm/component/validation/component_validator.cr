@@ -42,7 +42,8 @@ module Awsm::Component::Validation
     private def component_type : Types::ComponentType
       exported = Set(Types::ResourceType).new
       each_resource(@scope.exports) { |type| exported << type }
-      Types::ComponentType.new(@scope.imports, @scope.exports, @scope.imported_resources, (exported - @scope.imported_resources).to_a)
+      Types::ComponentType.new(@scope.imports, @scope.exports, @scope.imported_resources, (exported - @scope.imported_resources).to_a,
+        @scope.import_names, @scope.export_names)
     end
 
     private def each_resource(exports : Hash(String, Types::Entity), &block : Types::ResourceType ->) : Nil
@@ -135,7 +136,7 @@ module Awsm::Component::Validation
       end
       type.defined_resources.each { |resource| subtyping.resources[resource] = Types::ResourceType.new(resource.name, resource.rep) }
       substitution = subtyping.substitution
-      instance = Types::InstanceType.new(type.exports.transform_values { |entity| Types.substitute(entity, substitution) })
+      instance = Types::InstanceType.new(type.exports.transform_values { |entity| Types.substitute(entity, substitution) }, export_names: type.export_names)
       @scope.instances << instance
       instance
     end
@@ -143,12 +144,14 @@ module Awsm::Component::Validation
     private def inline_instance(definition : AST::InlineInstance) : Types::InstanceType
       names = ExternNames.new("export", introduces: false)
       exports = {} of String => Types::Entity
+      full_names = {} of String => AST::ExternName
       definition.exports.each do |export|
         entity = @scope.entity_at(export.target)
         names.add(export.name, entity)
         exports[export.name.name] = entity
+        full_names[export.name.name] = export.name if export.name.attributes?
       end
-      instance = Types::InstanceType.new(exports)
+      instance = Types::InstanceType.new(exports, export_names: full_names)
       @scope.instances << instance
       instance
     end

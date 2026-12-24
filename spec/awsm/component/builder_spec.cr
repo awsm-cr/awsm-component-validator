@@ -107,4 +107,24 @@ describe Awsm::Component::Builder do
     builder << AST::ValueDef.new(AST::Primitive::U8, Bytes[1])
     expect_raises(ValidationError, "was not used") { builder.finish }
   end
+
+  it "keeps the attributes of names" do
+    builder = Builder.new
+    type = define(builder, files)
+    builder << AST::Import.new(AST::ExternName.new("disk", implements: "a:b/files"), AST::InstanceExtern.new(type))
+    builder << AST::Export.new(AST::ExternName.new("other", external_id: "x"), AST::SortIndex.new(AST::Sort::Instance, 0_u32), nil)
+    info = builder.finish
+    info.type.import_names["disk"].implements.should eq("a:b/files")
+    info.type.export_names["other"].external_id.should eq("x")
+  end
+
+  it "requires union cases to be distinguishable" do
+    union = ->(left : AST::Primitive, right : AST::Primitive) do
+      define(Builder.new, AST::UnionDef.new([AST::Field.new("a", left), AST::Field.new("b", right)]))
+    end
+    union.call(AST::Primitive::Bool, AST::Primitive::String)
+    union.call(AST::Primitive::ErrorContext, AST::Primitive::Char)
+    expect_raises(ValidationError, "not distinguishable") { union.call(AST::Primitive::Bool, AST::Primitive::U8) }
+    expect_raises(ValidationError, "not distinguishable") { union.call(AST::Primitive::Char, AST::Primitive::F32) }
+  end
 end

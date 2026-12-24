@@ -42,6 +42,10 @@ module Awsm::Component::Validation
     getter components = [] of Types::ComponentType
     getter imports = {} of String => Types::Entity
     getter exports = {} of String => Types::Entity
+
+    # The full names of those imports and exports that have attributes.
+    getter import_names = {} of String => AST::ExternName
+    getter export_names = {} of String => AST::ExternName
     getter imported_resources = [] of Types::ResourceType
 
     # Resource types introduced by export declarations.
@@ -51,8 +55,8 @@ module Awsm::Component::Validation
     getter local_resources = Set(Types::ResourceType).new.compare_by_identity
 
     @core_items : Hash(AST::CoreSort, Array(Types::CoreEntity))
-    @import_names = ExternNames.new("import")
-    @export_names = ExternNames.new("export")
+    @known_imports = ExternNames.new("import")
+    @known_exports = ExternNames.new("export")
     @importable = Visibility.new
     @exportable = Visibility.new
 
@@ -240,7 +244,8 @@ module Awsm::Component::Validation
       entity = introduce(name.name, entity, fresh, @imported_resources)
       fail("#{describe(entity)} not valid to be used as import") unless @importable.register(entity)
       @exportable.register(entity)
-      @import_names.add(name, entity)
+      @known_imports.add(name, entity)
+      @import_names[name.name] = name if name.attributes?
       @imports[name.name] = entity
       Types.weigh(@imports.each_value)
       add(entity)
@@ -254,7 +259,8 @@ module Awsm::Component::Validation
       unless @kind.instance_type? || @exportable.register(entity)
         fail("#{describe(entity)} not valid to be used as export")
       end
-      @export_names.add(name, entity)
+      @known_exports.add(name, entity)
+      @export_names[name.name] = name if name.attributes?
       @exports[name.name] = entity
       Types.weigh(@exports.each_value)
       add(entity)
@@ -286,8 +292,8 @@ module Awsm::Component::Validation
       return type if type.defined_resources.empty?
       replacements = type.defined_resources.to_h { |resource| {resource, Types::ResourceType.new(resource.name, resource.rep)} }
       resources.concat(replacements.values)
-      exports = type.substitute(Types::Substitution.new { |resource| replacements[resource]? || resource }).exports
-      Types::InstanceType.new(exports)
+      exports = type.substitute(Types::Substitution.new(keep_aliases: true) { |resource| replacements[resource]? || resource }).exports
+      Types::InstanceType.new(exports, export_names: type.export_names)
     end
 
     private def describe(entity : Types::Entity) : String

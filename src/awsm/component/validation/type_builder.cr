@@ -69,7 +69,7 @@ module Awsm::Component::Validation
     private def check_union(type : Types::UnionType) : Nil
       type.cases.each_with_index do |item, i|
         case item.type
-        when Types::UnionType, Types::OptionType, Types::ResultType, Types::AsyncType, Types::ERROR_CONTEXT
+        when Types::UnionType, Types::OptionType, Types::ResultType
           fail("union case `#{item.name}` cannot have type #{item.type}")
         end
         type.cases.each(within: i + 1..) do |other|
@@ -78,32 +78,35 @@ module Awsm::Component::Validation
       end
     end
 
-    private enum Class
-      Boolean
-      Number
-      Text
-      Sequence
-      Dictionary
-      Handle
+    # What dynamically typed languages can represent a value by.
+    @[Flags]
+    private enum Kinds
+      Numeric
+      String
+      Object
+      List
     end
 
     private def distinguishable?(left : Types::ValueType, right : Types::ValueType) : Bool
       return left.resource != right.resource if left.is_a?(Types::HandleType) && right.is_a?(Types::HandleType)
-      classify(left) != classify(right)
+      (kinds(left) & kinds(right)).none?
     end
 
-    private def classify(type : Types::ValueType) : Class
+    # Handles have a kind of their own, for each resource.
+    private def kinds(type : Types::ValueType) : Kinds
       case type
       when Types::PrimitiveType
         case type.kind
-        when .bool?           then Class::Boolean
-        when .string?, .char? then Class::Text
-        else                       Class::Number
+        when .string?        then Kinds::String
+        when .char?          then Kinds::Numeric | Kinds::String
+        when .error_context? then Kinds::Object
+        else                      Kinds::Numeric
         end
-      when Types::EnumType                   then Class::Text
-      when Types::ListType, Types::TupleType then Class::Sequence
-      when Types::HandleType                 then Class::Handle
-      else                                        Class::Dictionary
+      when Types::EnumType                   then Kinds::Numeric | Kinds::String
+      when Types::FlagsType                  then Kinds::Numeric | Kinds::Object
+      when Types::ListType, Types::TupleType then Kinds::List
+      when Types::HandleType                 then Kinds::None
+      else                                        Kinds::Object
       end
     end
 
@@ -133,9 +136,9 @@ module Awsm::Component::Validation
       definition.declarations.each { |declaration| declare(scope, declaration) }
       @core.finish(scope)
       if definition.kind.component?
-        Types::ComponentType.new(scope.imports, scope.exports, scope.imported_resources, scope.defined_resources)
+        Types::ComponentType.new(scope.imports, scope.exports, scope.imported_resources, scope.defined_resources, scope.import_names, scope.export_names)
       else
-        Types::InstanceType.new(scope.exports, scope.defined_resources)
+        Types::InstanceType.new(scope.exports, scope.defined_resources, scope.export_names)
       end
     end
 
