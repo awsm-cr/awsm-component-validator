@@ -1,5 +1,8 @@
 # awsm-component-validator
 
+> [!WARNING]
+> **Experimental.** It does **not** yet handle real Component Model binaries or run components end to end. It is being rebuilt against the official test corpus.
+
 [![CI](https://github.com/awsm-cr/awsm-component-validator/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-component-validator/actions/workflows/ci.yml)
 
 Static **WebAssembly Component Model validator** in pure Crystal. Validates decoded [`awsm-component-ast`](https://github.com/awsm-cr/awsm-component-ast) components — verifying index spaces, import/export uniqueness, canonical ABI options, alias targets, and type references — before instantiation.
