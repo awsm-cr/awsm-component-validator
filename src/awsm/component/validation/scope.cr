@@ -251,6 +251,10 @@ module Awsm::Component::Validation
     def import(name : AST::ExternName, entity : Types::Entity, fresh : Bool) : Types::Entity
       @import_weight += weigh(entity)
       Types.check_weight(@import_weight)
+      # Whoever provides an import could not know a resource that the component defines.
+      if @kind.component? && !fresh && entity.is_a?(Types::TypeEntity) && (type = entity.type).is_a?(Types::ResourceType) && !@imported_resources.includes?(type)
+        fail("local resource type found in imports")
+      end
       entity = introduce(name.name, entity, fresh, @imported_resources)
       fail("#{describe(entity)} not valid to be used as import") unless @importable.register(entity)
       @exportable.register(entity)

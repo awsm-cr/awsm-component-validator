@@ -95,4 +95,21 @@ describe Awsm::Component::Validator do
       validate(%[(component (core type (module (import "m" "m" (memory 1 shared)))))])
     end
   end
+
+  # So a component cannot lend or give a resource that it exports to a function that it
+  # imports, not even if the export comes first.
+  it "only accepts imports that refer to imported resources" do
+    resource = %[(type $r (resource (rep i32)))]
+    {
+      %[(import "f" (func (param "x" (borrow $r))))],
+      %[(export $e "r" (type $r)) (import "f" (func (param "x" (borrow $e))))],
+      %[(export $e "r" (type $r)) (import "f" (func (param "x" (own $e)) (result (own $e))))],
+    }.each do |import|
+      expect_raises(Awsm::Error::ValidationError, "func not valid to be used as import") { validate("(component #{resource} #{import})") }
+    end
+    expect_raises(Awsm::Error::ValidationError, "local resource type found in imports") do
+      validate(%[(component #{resource} (import "s" (type $s (eq $r))) (import "f" (func (param "x" (borrow $s)))))])
+    end
+    validate(%[(component (import "r" (type $r (sub resource))) (import "s" (type $s (eq $r))) (import "f" (func (param "x" (borrow $s)))))])
+  end
 end
