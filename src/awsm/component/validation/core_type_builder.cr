@@ -82,6 +82,7 @@ module Awsm::Component::Validation
         check(type.table_type.limits, type.table_type.memory64? ? UInt64::MAX : UInt32::MAX.to_u64, "table")
       in ::Awsm::AST::Import::MemoryImport
         check(type.mem_type.limits, type.mem_type.memory64? ? MAX_MEMORY_64 : MAX_MEMORY_32, "memory")
+        fail("shared memory must have maximum") if type.mem_type.shared? && type.mem_type.limits.max.nil?
       in ::Awsm::AST::Import::GlobalImport then check(type.global_type.value_type, section)
       end
     end
