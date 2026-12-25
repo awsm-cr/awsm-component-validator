@@ -32,6 +32,16 @@ module Awsm::Component
       (@validator.scope.count(sort) - 1).to_u32
     end
 
+    # The index of the core type that was added last.
+    def last_core_type : UInt32
+      (@validator.scope.core_type_section.size - 1).to_u32
+    end
+
+    # The index of the core module that was added last.
+    def last_core_module : UInt32
+      (@validator.scope.core_modules.size - 1).to_u32
+    end
+
     # Completes the component.
     def finish : ComponentInfo
       @validator.finish(@component)
