@@ -1,8 +1,5 @@
 # awsm-component-validator
 
-> [!WARNING]
-> **Experimental.** It does **not** yet handle real Component Model binaries or run components end to end. It is being rebuilt against the official test corpus.
-
 [![CI](https://github.com/awsm-cr/awsm-component-validator/actions/workflows/ci.yml/badge.svg)](https://github.com/awsm-cr/awsm-component-validator/actions/workflows/ci.yml)
 
 Validator for components of the **WebAssembly Component Model** in pure Crystal.
