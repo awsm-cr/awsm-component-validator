@@ -20,6 +20,7 @@ module Awsm::Component
 
     # Accounts for visiting *nodes*. Raises when there were too many.
     def spend(nodes : Int) : Nil
+      Work.spend(nodes)
       @left -= nodes
       raise Exhausted.new("the component takes too much work to validate") if @left < 0
     end
