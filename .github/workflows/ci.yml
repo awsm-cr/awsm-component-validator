@@ -71,6 +71,7 @@ jobs:
           printf 'dependencies:\n  awsm-component-validator:\n    path: ../awsm-component-validator\n' > shard.override.yml
           shards install
           crystal build conformance/wast_runner.cr -o wast_runner
+          crystal build conformance/run.cr -o run_suite
           for form in binary reencode source printed print; do
-            python3 conformance/run.py ./wast_runner --form "$form" -v
+            ./run_suite ./wast_runner --form "$form" -v
           done
