@@ -99,6 +99,7 @@ module Awsm::Component::Validation
         fail("duplicate module instantiation argument named `#{arg.name}`") if args.has_key?(arg.name)
         args[arg.name] = @scope.core_instance_at(arg.instance)
       end
+      @scope.effort.spend(type.imports.size)
       type.imports.each do |module_name, name, expected|
         instance = args[module_name]? || fail("missing module instantiation argument named `#{module_name}`")
         actual = instance[name]? || fail("module instantiation argument `#{module_name}` does not export an item named `#{name}`")
@@ -125,16 +126,19 @@ module Awsm::Component::Validation
         fail("instantiation argument `#{arg.name}` conflicts with previous argument `#{arg.name}`") if args.has_key?(arg.name)
         args[arg.name] = @scope.entity_at(arg.target)
       end
-      subtyping = Subtyping.new(type.imported_resources)
+      subtyping = Subtyping.new(type.imported_resources, @scope.effort)
       type.imports.each do |name, expected|
         actual = args[name]? || fail("missing import named `#{name}`")
         begin
           subtyping.check(actual, expected)
+        rescue ex : Effort::Exhausted
+          raise ex
         rescue ex : ::Awsm::Error::ValidationError
           fail("type mismatch for import `#{name}`: #{ex.message}")
         end
       end
       type.defined_resources.each { |resource| subtyping.resources[resource] = Types::ResourceType.new(resource.name, resource.rep) }
+      @scope.effort.spend(type.weight)
       substitution = subtyping.substitution(keep_aliases: true)
       instance = Types::InstanceType.new(type.exports.transform_values { |entity| Types.substitute(entity, substitution) }, export_names: type.export_names)
       @scope.instances << instance
@@ -163,7 +167,9 @@ module Awsm::Component::Validation
       type = @types.extern_type(@scope, ascribed)
       begin
         opened = type.is_a?(Types::TypeEntity) && @types.fresh?(ascribed) ? [type.type.as(Types::ResourceType)] : [] of Types::ResourceType
-        Subtyping.new(opened).check(entity, type)
+        Subtyping.new(opened, @scope.effort).check(entity, type)
+      rescue ex : Effort::Exhausted
+        raise ex
       rescue ex : ::Awsm::Error::ValidationError
         fail("ascribed type of export is not compatible with item's type: #{ex.message}")
       end
@@ -174,7 +180,7 @@ module Awsm::Component::Validation
       type = @scope.func_at(definition.func)
       fail("component start function requires #{type.params.size} arguments but was given #{definition.args.size}") if definition.args.size != type.params.size
       definition.args.zip(type.params) do |index, param|
-        Subtyping.new.check(Types::ValueEntity.new(@scope.use_value(index)), Types::ValueEntity.new(param.type))
+        Subtyping.new(effort: @scope.effort).check(Types::ValueEntity.new(@scope.use_value(index)), Types::ValueEntity.new(param.type))
       end
       results = [type.result].compact
       fail("component start function has a result count of #{definition.results} but the function type has a result count of #{results.size}") if definition.results != results.size

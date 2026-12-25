@@ -47,4 +47,30 @@ describe Awsm::Component::Validator do
     lift.call("i64")
     expect_raises(Awsm::Error::ValidationError, "do not match") { lift.call("i32") }
   end
+
+  it "bounds the work of comparing types that are small only as text" do
+    nested = "(instance)"
+    40.times { nested = "(instance (type $t #{nested}) (export \"t\" (type (eq $t))))" }
+    expect_raises(Awsm::Error::ValidationError, "the component takes too much work to validate") do
+      validate(<<-WAT)
+        (component
+          (type $a #{nested})
+          (component $c (type $b #{nested}) (import "t" (type (eq $b))))
+          (instance (instantiate $c (with "t" (type $a)))))
+        WAT
+    end
+  end
+
+  it "bounds the work of all uses of a large type together" do
+    text = String.build do |io|
+      io << "(component (type $t0 (instance (export \"a\" (func))))"
+      17.times do |i|
+        io << "(type $t#{i + 1} (instance (alias outer 1 $t#{i} (type $x)) (export \"a\" (instance (type $x))) (export \"b\" (instance (type $x)))))"
+      end
+      io << "(import \"i\" (instance $i (type $t17))) (component $c (alias outer 1 $t17 (type $x)) (import \"i\" (instance (type $x))))"
+      1000.times { io << "(instance (instantiate $c (with \"i\" (instance $i))))" }
+      io << ")"
+    end
+    expect_raises(Awsm::Error::ValidationError, "the component takes too much work to validate") { validate(text) }
+  end
 end

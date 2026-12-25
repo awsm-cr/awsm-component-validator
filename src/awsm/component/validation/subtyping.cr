@@ -15,7 +15,7 @@ module Awsm::Component
     @resource_names = {} of Types::ResourceType => Types::ResourceType
 
     # `open` are the resource types that may be replaced.
-    def initialize(open : Enumerable(Types::ResourceType) = [] of Types::ResourceType)
+    def initialize(open : Enumerable(Types::ResourceType) = [] of Types::ResourceType, @effort : Effort = Effort.new)
       @open = Set(Types::ResourceType).new
       @open.concat(open)
       @value_types.compare_by_identity
@@ -24,7 +24,7 @@ module Awsm::Component
 
     # A copy to try something with.
     def fork : Subtyping
-      copy = Subtyping.new(@open)
+      copy = Subtyping.new(@open, @effort)
       copy.resources.merge!(@resources)
       copy.value_types.merge!(@value_types)
       copy.resource_names.merge!(@resource_names)
@@ -42,6 +42,8 @@ module Awsm::Component
 
     # Raises `Awsm::Error::ValidationError` if `actual` is not usable as `expected`.
     def check(actual : Types::Entity, expected : Types::Entity) : Nil
+      # The parts of an instance are checked, and counted, on their own.
+      @effort.spend(expected.is_a?(Types::InstanceType) ? 1 : Types.weight(expected))
       case expected
       in Types::FuncType
         return check_func(actual, expected.substitute(substitution)) if actual.is_a?(Types::FuncType)
@@ -65,6 +67,8 @@ module Awsm::Component
 
     private def within(context : String, & : ->) : Nil
       yield
+    rescue ex : Effort::Exhausted
+      raise ex
     rescue ex : ::Awsm::Error::ValidationError
       fail("#{context}: #{ex.message}")
     end
@@ -99,7 +103,8 @@ module Awsm::Component
       in Types::FuncType, Types::InstanceType, Types::ComponentType
         fail("expected #{describe(expected)}, found #{describe(actual)}") unless actual.class == expected.class
         check(actual.as(Types::Entity), expected)
-        Subtyping.new(actual.is_a?(Types::InstanceType) ? actual.defined_resources : [] of Types::ResourceType)
+        @effort.spend(expected.is_a?(Types::InstanceType) ? expected.weight : 0)
+        Subtyping.new(actual.is_a?(Types::InstanceType) ? actual.defined_resources : [] of Types::ResourceType, @effort)
           .check(Types.substitute(expected, substitution), actual.as(Types::Entity))
       end
     end
@@ -115,12 +120,12 @@ module Awsm::Component
     # A component can stand in for another if it makes do with the imports that
     # the other declares, and exports as much as the other does.
     private def check_component(actual : Types::ComponentType, expected : Types::ComponentType) : Nil
-      imports = Subtyping.new(actual.imported_resources)
+      imports = Subtyping.new(actual.imported_resources, @effort)
       actual.imports.each do |name, type|
         supplied = expected.imports[name]? || fail("missing expected import `#{name}`")
         within("type mismatch in import `#{name}`") { imports.check(supplied, type) }
       end
-      exports = Subtyping.new(expected.defined_resources)
+      exports = Subtyping.new(expected.defined_resources, @effort)
       substitution = imports.substitution
       expected.exports.each do |name, type|
         export = actual.exports[name]? || fail("missing expected export `#{name}`")

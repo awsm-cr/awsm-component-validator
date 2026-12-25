@@ -54,6 +54,13 @@ module Awsm::Component::Validation
     # Resource types whose representation this component knows.
     getter local_resources = Set(Types::ResourceType).new
 
+    # Shared by all scopes of a validation.
+    getter effort : Effort
+
+    # Expanded sizes of all imports and of all exports.
+    @import_weight = 0_i64
+    @export_weight = 0_i64
+
     @core_items : Hash(AST::CoreSort, Array(Types::CoreEntity))
     @known_imports = ExternNames.new("import")
     @known_exports = ExternNames.new("export")
@@ -61,6 +68,7 @@ module Awsm::Component::Validation
     @exportable = Visibility.new
 
     def initialize(@kind : Kind, @parent : Scope? = nil)
+      @effort = @parent.try(&.effort) || Effort.new
       @core_items = {AST::CoreSort::Func, AST::CoreSort::Table, AST::CoreSort::Memory, AST::CoreSort::Global, AST::CoreSort::Tag}
         .to_h { |sort| {sort, [] of Types::CoreEntity} }
     end
@@ -241,19 +249,22 @@ module Awsm::Component::Validation
 
     # Adds an import, and returns what it introduces.
     def import(name : AST::ExternName, entity : Types::Entity, fresh : Bool) : Types::Entity
+      @import_weight += weigh(entity)
+      Types.check_weight(@import_weight)
       entity = introduce(name.name, entity, fresh, @imported_resources)
       fail("#{describe(entity)} not valid to be used as import") unless @importable.register(entity)
       @exportable.register(entity)
       @known_imports.add(name, entity)
       @import_names[name.name] = name if name.attributes?
       @imports[name.name] = entity
-      Types.weigh(@imports.each_value)
       add(entity)
       entity
     end
 
     # Adds an export, and returns what it introduces.
     def export(name : AST::ExternName, entity : Types::Entity, fresh : Bool) : Types::Entity
+      @export_weight += weigh(entity)
+      Types.check_weight(@export_weight)
       entity = introduce(name.name, entity, fresh, @defined_resources)
       # Whether instance types are usable is only decided where they are used.
       unless @kind.instance_type? || @exportable.register(entity)
@@ -262,11 +273,15 @@ module Awsm::Component::Validation
       @known_exports.add(name, entity)
       @export_names[name.name] = name if name.attributes?
       @exports[name.name] = entity
-      Types.weigh(@exports.each_value)
       add(entity)
       # Exporting a value uses it up, and so does nothing for the new index.
       @values.last.used = true if entity.is_a?(Types::ValueEntity)
       entity
+    end
+
+    # The expanded size of something that is about to be traversed.
+    private def weigh(entity : Types::Entity) : Int32
+      Types.weight(entity).tap { |weight| @effort.spend(weight) }
     end
 
     # Naming a type introduces a new type that is equal to it. An abstract

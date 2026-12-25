@@ -22,6 +22,8 @@ info.type.exports.keys # => ["wasi:cli/run@0.2.0"]
 
 Validation resolves every type of the component; the result is available as `ComponentInfo`. `Awsm::Component::Builder` does the same while a component is being put together, one definition at a time, and `Awsm::Component::Subtyping` tells whether something of one type can be used as another.
 
+Types are compared and copied at most as often as takes a few seconds, however small the component is that asks for it; more is a `ValidationError`.
+
 Built-ins of the `shared-everything-threads` proposal are recognised but always rejected.
 
 The validator is tested against the official test suite by the conformance gate of [`awsm-component-runtime`](https://github.com/awsm-cr/awsm-component-runtime/tree/main/conformance).
