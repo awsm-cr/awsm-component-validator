@@ -73,4 +73,26 @@ describe Awsm::Component::Validator do
     end
     expect_raises(Awsm::Error::ValidationError, "the component takes too much work to validate") { validate(text) }
   end
+
+  it "distinguishes shared memories from others" do
+    link = ->(given : String, wanted : String) do
+      validate(<<-WAT)
+        (component
+          (core module $m (import "m" "m" (memory #{wanted})))
+          (core module $n (memory (export "m") #{given}))
+          (core instance $n (instantiate $n))
+          (core instance (instantiate $m (with "m" (instance $n)))))
+        WAT
+    end
+    link.call("1 2 shared", "1 2 shared")
+    link.call("1 2", "1 2")
+    expect_raises(Awsm::Error::ValidationError, "incompatible memory type") { link.call("1 2 shared", "1 2") }
+    expect_raises(Awsm::Error::ValidationError, "incompatible memory type") { link.call("1 2", "1 2 shared") }
+  end
+
+  it "requires a maximum of shared memories in module types" do
+    expect_raises(Awsm::Error::ValidationError, "shared memory must have maximum") do
+      validate(%[(component (core type (module (import "m" "m" (memory 1 shared)))))])
+    end
+  end
 end
