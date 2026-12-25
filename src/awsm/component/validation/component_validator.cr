@@ -135,7 +135,7 @@ module Awsm::Component::Validation
         end
       end
       type.defined_resources.each { |resource| subtyping.resources[resource] = Types::ResourceType.new(resource.name, resource.rep) }
-      substitution = subtyping.substitution
+      substitution = subtyping.substitution(keep_aliases: true)
       instance = Types::InstanceType.new(type.exports.transform_values { |entity| Types.substitute(entity, substitution) }, export_names: type.export_names)
       @scope.instances << instance
       instance

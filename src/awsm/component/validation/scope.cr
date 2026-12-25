@@ -52,7 +52,7 @@ module Awsm::Component::Validation
     getter defined_resources = [] of Types::ResourceType
 
     # Resource types whose representation this component knows.
-    getter local_resources = Set(Types::ResourceType).new.compare_by_identity
+    getter local_resources = Set(Types::ResourceType).new
 
     @core_items : Hash(AST::CoreSort, Array(Types::CoreEntity))
     @known_imports = ExternNames.new("import")

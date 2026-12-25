@@ -11,11 +11,15 @@ module Awsm::Component
     # What was supplied for named value types.
     getter value_types = {} of Types::ValueType => Types::ValueType
 
+    # What was supplied for each name of a resource type.
+    @resource_names = {} of Types::ResourceType => Types::ResourceType
+
     # `open` are the resource types that may be replaced.
     def initialize(open : Enumerable(Types::ResourceType) = [] of Types::ResourceType)
       @open = Set(Types::ResourceType).new
       @open.concat(open)
       @value_types.compare_by_identity
+      @resource_names.compare_by_identity
     end
 
     # A copy to try something with.
@@ -23,12 +27,17 @@ module Awsm::Component
       copy = Subtyping.new(@open)
       copy.resources.merge!(@resources)
       copy.value_types.merge!(@value_types)
+      copy.resource_names.merge!(@resource_names)
       copy
     end
 
-    # The replacements found so far, as a substitution.
-    def substitution : Types::Substitution
-      Types::Substitution.new(@value_types, ->(type : Types::ResourceType) { @resources[type]? || type })
+    protected getter resource_names
+
+    # The replacements found so far, as a substitution. `keep_aliases` is that of
+    # `Types::Substitution`.
+    def substitution(*, keep_aliases : Bool = false) : Types::Substitution
+      Types::Substitution.new(@value_types, ->(type : Types::ResourceType) { @resources[type]? || type },
+        keep_aliases: keep_aliases, names: @resource_names)
     end
 
     # Raises `Awsm::Error::ValidationError` if `actual` is not usable as `expected`.
@@ -82,6 +91,7 @@ module Awsm::Component
         elsif (@resources[expected]? || expected) != actual
           fail("resource types are not the same (#{expected} and #{actual})")
         end
+        @resource_names[expected] = actual
       in Types::ValueType
         fail("expected defined type, found #{describe(actual)}") unless actual.is_a?(Types::ValueType)
         check_value(actual, expected.substitute(substitution))

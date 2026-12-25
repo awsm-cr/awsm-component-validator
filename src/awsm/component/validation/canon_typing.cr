@@ -10,6 +10,9 @@ module Awsm::Component::Validation
 
     def initialize(@scope : Scope)
       @layouts = {false => Abi::Layout::Compiler.new(false), true => Abi::Layout::Compiler.new(true)}
+      # Functions of this component get representations of its own resources.
+      implementer = ->(resource : Types::ResourceType) { @scope.local_resources.includes?(resource) }
+      @own_params = {false => Abi::Layout::Compiler.new(false, implementer), true => Abi::Layout::Compiler.new(true, implementer)}
     end
 
     private def fail(message : String) : NoReturn
@@ -39,7 +42,8 @@ module Awsm::Component::Validation
 
     private def signature(type : Types::FuncType, side : Abi::Signature::Side, options : Options) : Abi::Signature
       layouts = @layouts[options.wide?]
-      Abi::Signature.new(type, side, options.async?, !options.callback.nil?, options.wide?, layouts, layouts)
+      params = side.lift? ? @own_params[options.wide?] : layouts
+      Abi::Signature.new(type, side, options.async?, !options.callback.nil?, options.wide?, params, layouts)
     end
 
     private def check_signature(actual : ::Awsm::Types::FuncType, expected : ::Awsm::Types::FuncType) : Nil
