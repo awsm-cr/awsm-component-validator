@@ -1,7 +1,7 @@
+# :nodoc:
 module Awsm::Component::Validation
-  # Validates and resolves core type definitions.
-  #
   # :nodoc:
+  # Validates and resolves core type definitions.
   class CoreTypeBuilder
     MAX_MEMORY_32 = 1_u64 << 16
     MAX_MEMORY_64 = 1_u64 << 48

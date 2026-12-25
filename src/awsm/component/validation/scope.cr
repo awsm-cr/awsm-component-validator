@@ -1,7 +1,7 @@
+# :nodoc:
 module Awsm::Component::Validation
-  # The index spaces of a component, component type or instance type.
-  #
   # :nodoc:
+  # The index spaces of a component, component type or instance type.
   class Scope
     include Types::Resolver
 

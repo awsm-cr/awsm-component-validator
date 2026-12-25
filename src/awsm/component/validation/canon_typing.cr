@@ -1,7 +1,7 @@
+# :nodoc:
 module Awsm::Component::Validation
-  # Validates canonical definitions.
-  #
   # :nodoc:
+  # Validates canonical definitions.
   class CanonTyping
     alias Core = ::Awsm::Types::ValueType
 

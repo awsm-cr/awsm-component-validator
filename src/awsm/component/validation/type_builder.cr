@@ -1,8 +1,8 @@
+# :nodoc:
 module Awsm::Component::Validation
+  # :nodoc:
   # Validates and resolves definitions that can occur in components as well as in
   # component and instance types.
-  #
-  # :nodoc:
   class TypeBuilder
     getter core = CoreTypeBuilder.new
 

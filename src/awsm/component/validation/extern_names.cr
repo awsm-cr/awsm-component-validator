@@ -1,7 +1,7 @@
+# :nodoc:
 module Awsm::Component::Validation
-  # The names of a scope's imports or exports, and the rules they follow.
-  #
   # :nodoc:
+  # The names of a scope's imports or exports, and the rules they follow.
   class ExternNames
     @names = {} of String => String
     @resources = {} of Types::ResourceType => String

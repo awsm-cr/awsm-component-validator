@@ -1,11 +1,11 @@
+# :nodoc:
 module Awsm::Component::Validation
+  # :nodoc:
   # The types that have a name outside of a component, because they have been
   # imported or exported.
   #
   # Types are told apart by identity here: exporting a type introduces a copy
   # that has a name, while the original still has none.
-  #
-  # :nodoc:
   class Visibility
     def initialize(@parent : Visibility? = nil)
       @value_types = Set(Types::ValueType).new.compare_by_identity

@@ -13,3 +13,10 @@ require "./awsm/component/validation/canon_typing"
 require "./awsm/component/validation/component_validator"
 require "./awsm/component/validator"
 require "./awsm/component/builder"
+
+# WebAssembly in pure Crystal, made of the shards at https://github.com/awsm-cr.
+module Awsm
+  # The WebAssembly Component Model.
+  module Component
+  end
+end

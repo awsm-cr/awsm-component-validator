@@ -1,7 +1,7 @@
+# :nodoc:
 module Awsm::Component::Validation
-  # Validates one component, definition by definition.
-  #
   # :nodoc:
+  # Validates one component, definition by definition.
   class ComponentValidator
     getter scope : Scope
 
