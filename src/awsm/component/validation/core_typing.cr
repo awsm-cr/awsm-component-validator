@@ -52,8 +52,12 @@ module Awsm::Component
     # types of both must have been resolved by the same registry.
     def check(actual : Types::CoreEntity, expected : Types::CoreEntity, context : String) : Nil
       return if actual.matches?(expected)
-      fail(actual.label == expected.label ? "#{context}: incompatible #{expected.label} type" : "#{context}: expected #{expected.label}, found #{actual.label}")
+      fail("#{context}: expected #{expected.label}, found #{actual.label}") unless actual.label == expected.label
+      reason = ": mismatch in the shared flag for #{PLURALS[expected.label]}" if actual.shared? != expected.shared?
+      fail("#{context}: incompatible #{expected.label} type#{reason}")
     end
+
+    private PLURALS = {"func" => "functions", "tag" => "tags", "global" => "globals", "table" => "tables", "memory" => "memories"}
 
     private def fail(message : String) : NoReturn
       raise ::Awsm::Error::ValidationError.new(message)

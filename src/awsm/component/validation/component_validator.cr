@@ -11,7 +11,7 @@ module Awsm::Component::Validation
 
     def initialize(parent : Scope? = nil, @types : TypeBuilder = TypeBuilder.new)
       @scope = Scope.new(:component, parent)
-      @canon = CanonTyping.new(@scope)
+      @canon = CanonTyping.new(@scope, @types.core)
     end
 
     private def fail(message : String) : NoReturn
@@ -60,7 +60,7 @@ module Awsm::Component::Validation
       in AST::CustomSection then nil
       in AST::CoreTypeDef   then @types.core.define(@scope, definition.type)
       in AST::CoreModule
-        core_types = ::Awsm::Validation::Validator.validate(definition.module, @types.core.registry)
+        core_types = ::Awsm::Validation::Validator.validate(definition.module, @types.core.registry, shared_everything: @types.core.shared_everything?)
         @scope.core_modules << CoreTyping.module_type(definition.module, core_types)
         nil
       in AST::CoreInstantiate    then instantiate_core(definition)
@@ -79,7 +79,7 @@ module Awsm::Component::Validation
         type
       in AST::CoreFuncCanon
         core_type, note = @canon.define(definition)
-        @scope.add_core(@types.core.function(core_type))
+        @scope.add_core(core_type.is_a?(Types::CoreEntity) ? core_type : @types.core.function(core_type))
         note
       in AST::Import then @scope.import(definition.name, @types.extern_type(@scope, definition.type), @types.fresh?(definition.type))
       in AST::Export then export(definition)

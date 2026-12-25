@@ -10,7 +10,13 @@ module Awsm::Component
   # ```
   class Builder
     @component = AST::Component.new
-    @validator = Validation::ComponentValidator.new
+    @validator : Validation::ComponentValidator
+
+    # Definitions may only use the shared-everything-threads proposal, which is not
+    # finished, if *shared_everything* is set.
+    def initialize(*, shared_everything : Bool = false)
+      @validator = Validation::ComponentValidator.new(types: Validation::TypeBuilder.new(shared_everything))
+    end
 
     # Adds a definition and returns what validation found out about it; see
     # `ComponentInfo#notes`. Raises `Awsm::Error::ValidationError` if the

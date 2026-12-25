@@ -8,7 +8,10 @@ module Awsm::Component::Validation
     I32  = [Core::I32]
     NONE = [] of Core
 
-    def initialize(@scope : Scope)
+    @spawning : SpawnTyping
+
+    def initialize(@scope : Scope, core : CoreTypeBuilder)
+      @spawning = SpawnTyping.new(@scope, core)
       @layouts = {false => Abi::Layout::Compiler.new(false), true => Abi::Layout::Compiler.new(true)}
       # Functions of this component get representations of its own resources.
       implementer = ->(resource : Types::ResourceType) { @scope.local_resources.includes?(resource) }
@@ -57,7 +60,7 @@ module Awsm::Component::Validation
 
     # The core type of a definition that defines a core function, and the note to
     # leave for the runtime.
-    def define(definition : AST::CoreFuncCanon) : {::Awsm::Types::FuncType, ComponentInfo::Note}
+    def define(definition : AST::CoreFuncCanon) : {::Awsm::Types::FuncType | Types::CoreEntity, ComponentInfo::Note}
       case definition
       in AST::CanonLower             then lower(definition)
       in AST::CanonTaskReturn        then task_return(definition)
@@ -72,7 +75,7 @@ module Awsm::Component::Validation
         type = async_type(definition.type_index, definition.builtin.stream_cancel_read? || definition.builtin.stream_cancel_write?, definition.builtin)
         {func(I32, I32), type}
       in AST::CanonWaitableSet
-        pointer = @scope.memory_at(definition.memory).index_type
+        pointer = CanonTyping.check_memory(@scope.memory_at(definition.memory)).index_type
         {func([Core::I32, pointer], I32), nil}
       in AST::CanonContext
         type = definition.type
@@ -80,7 +83,8 @@ module Awsm::Component::Validation
         fail("context slot #{definition.slot} is out of range") if definition.slot > 1
         {definition.set ? func([type], NONE) : func(NONE, [type]), nil}
       in AST::CanonThreadSpawnRef, AST::CanonThreadSpawnIndirect, AST::CanonThreadParallelism
-        fail("shared-everything-threads built-ins are not supported")
+        entity = @spawning.define(definition)
+        {entity, entity}
       end
     end
 
@@ -183,6 +187,12 @@ module Awsm::Component::Validation
       {func([table.index_type, argument], I32), type}
     end
 
+    # Checks the type of a memory that built-ins read or write.
+    def self.check_memory(type : ::Awsm::Types::MemType) : ::Awsm::Types::MemType
+      raise ::Awsm::Error::ValidationError.new("mismatch in the shared flag for memories: values cannot be passed in shared memory") if type.shared?
+      type
+    end
+
     # The options of a canonical definition.
     private class Options
       getter memory : ::Awsm::Types::MemType?
@@ -193,7 +203,7 @@ module Awsm::Component::Validation
 
       def initialize(scope : Scope, definition : AST::CanonOptions)
         @async = definition.async
-        @memory = definition.memory.try { |index| scope.memory_at(index) }
+        @memory = definition.memory.try { |index| CanonTyping.check_memory(scope.memory_at(index)) }
         @post_return = definition.post_return.try { |index| scope.core_func_at(index) }
         @callback = definition.callback.try { |index| scope.core_func_at(index) }
         @realloc = !definition.realloc.nil?

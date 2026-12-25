@@ -4,10 +4,14 @@ module Awsm::Component::Validation
   # Validates and resolves definitions that can occur in components as well as in
   # component and instance types.
   class TypeBuilder
-    getter core = CoreTypeBuilder.new
+    getter core : CoreTypeBuilder
 
     # Finds the size of every type, in the worst case.
     @layouts = Abi::Layout::Compiler.new(wide: true)
+
+    def initialize(shared_everything : Bool = false)
+      @core = CoreTypeBuilder.new(shared_everything)
+    end
 
     private def fail(message : String) : NoReturn
       raise ::Awsm::Error::ValidationError.new(message)

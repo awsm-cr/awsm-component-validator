@@ -2,7 +2,7 @@ module Awsm::Component
   # A validated component with the types that validation computed for it.
   class ComponentInfo
     # What validation found out about a definition, depending on its kind.
-    alias Note = ComponentInfo | Types::Entity | Types::AnyType | ::Awsm::Types::FuncType | Nil
+    alias Note = ComponentInfo | Types::Entity | Types::CoreEntity | Types::AnyType | ::Awsm::Types::FuncType | Nil
 
     getter component : AST::Component
     getter type : Types::ComponentType

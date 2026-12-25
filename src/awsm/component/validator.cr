@@ -9,8 +9,11 @@ module Awsm::Component
   module Validator
     # Validates a component, including the core modules and components in it.
     # Raises `Awsm::Error::ValidationError` if it is invalid.
-    def self.validate(component : AST::Component) : ComponentInfo
-      Validation::ComponentValidator.new.validate(component)
+    #
+    # It may only use the shared-everything-threads proposal, which is not
+    # finished, if *shared_everything* is set.
+    def self.validate(component : AST::Component, *, shared_everything : Bool = false) : ComponentInfo
+      Validation::ComponentValidator.new(types: Validation::TypeBuilder.new(shared_everything)).validate(component)
     end
   end
 end

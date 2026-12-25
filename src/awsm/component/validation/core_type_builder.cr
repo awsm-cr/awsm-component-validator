@@ -9,6 +9,17 @@ module Awsm::Component::Validation
     # Gives equal types everywhere in the validated component one identity.
     getter registry = ::Awsm::Types::TypeRegistry.new
 
+    # Whether the component may use the shared-everything-threads proposal.
+    getter? shared_everything : Bool
+
+    def initialize(@shared_everything : Bool = false)
+    end
+
+    # Raises unless the component may use the shared-everything-threads proposal.
+    def require_proposal(what : String) : Nil
+      fail("#{what} the shared-everything-threads proposal") unless shared_everything?
+    end
+
     private def fail(message : String) : NoReturn
       raise ::Awsm::Error::ValidationError.new(message)
     end
@@ -17,7 +28,7 @@ module Awsm::Component::Validation
     def define(scope : Scope, type : AST::CoreRecGroup | AST::CoreModuleType) : Nil
       case type
       in AST::CoreModuleType then scope.add_core_type(module_type(scope, type))
-      in AST::CoreRecGroup   then scope.add_core_types(type.types)
+      in AST::CoreRecGroup   then scope.add_core_types(check(type))
       end
     end
 
@@ -37,12 +48,13 @@ module Awsm::Component::Validation
       section = ::Awsm::Types::TypeSection.new
       definition.declarations.each do |declaration|
         case declaration
-        in AST::CoreRecGroup                        then section.add_group(declaration.types)
+        in AST::CoreRecGroup                        then section.add_group(check(declaration))
         in AST::CoreTypeAlias                       then section << aliased_type(scope, declaration, section)
         in AST::CoreImportDecl, AST::CoreExportDecl then check(declaration.type, section)
         end
       end
       types = @registry.resolve(section)
+      check_shared(definition, types)
 
       imports = [] of {String, String, Types::CoreEntity}
       exports = {} of String => Types::CoreEntity
@@ -70,6 +82,42 @@ module Awsm::Component::Validation
       type
     end
 
+    # Checks that definitions only use the shared-everything-threads proposal if
+    # they may.
+    private def check(group : AST::CoreRecGroup) : Array(::Awsm::Types::SubType)
+      return group.types if shared_everything?
+      group.types.each do |type|
+        require_proposal("shared types require") if type.shared?
+        case composite = type.composite
+        in ::Awsm::Types::FuncType
+          composite.params.each { |param| check_proposal(param) }
+          composite.results.each { |result| check_proposal(result) }
+        in ::Awsm::Types::StructType then composite.fields.each { |field| check_proposal(field.unpacked) }
+        in ::Awsm::Types::ArrayType  then check_proposal(composite.element.unpacked)
+        end
+      end
+      group.types
+    end
+
+    private def check_proposal(type : ::Awsm::Types::ValueType) : Nil
+      require_proposal("shared types require") if type.ref_type.try(&.heap_type.sharedness).try(&.shared?)
+    end
+
+    # Checks that what is in shared tables and globals is shared as well.
+    private def check_shared(definition : AST::CoreModuleType, types : ::Awsm::Types::ResolvedTypes) : Nil
+      definition.declarations.each do |declaration|
+        next unless declaration.is_a?(AST::CoreImportDecl | AST::CoreExportDecl)
+        case type = declaration.type
+        when ::Awsm::AST::Import::TableImport  then shared, content = type.table_type.shared?, type.table_type.elem_type
+        when ::Awsm::AST::Import::GlobalImport then shared, content = type.global_type.shared?, type.global_type.value_type
+        else                                        next
+        end
+        next unless shared
+        require_proposal("shared tables and globals require")
+        fail("something shared must have a shared type, not #{content}") unless types.shareable?(content)
+      end
+    end
+
     # Checks a type against the definitions before it.
     private def check(type : AST::CoreExternType, section : ::Awsm::Types::TypeSection) : Nil
       case type
@@ -88,6 +136,7 @@ module Awsm::Component::Validation
     end
 
     private def check(type : ::Awsm::Types::ValueType, section : ::Awsm::Types::TypeSection) : Nil
+      check_proposal(type) unless shared_everything?
       index = type.ref_type.try(&.heap_type.type_index)
       fail("unknown core type #{index}: type index out of bounds") if index && index >= section.size
     end
