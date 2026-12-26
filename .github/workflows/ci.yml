@@ -75,3 +75,8 @@ jobs:
           for form in binary reencode source printed print; do
             ./run_suite ./wast_runner --form "$form" -v
           done
+
+  conformance:
+    uses: awsm-cr/awsm-component-runtime/.github/workflows/conformance.yml@main
+    with:
+      shard: awsm-component-validator
