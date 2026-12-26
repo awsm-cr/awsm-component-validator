@@ -6,6 +6,13 @@ private def validate(text : String) : Awsm::Component::ComponentInfo
   Awsm::Component::Validator.validate(Awsm::Component::Text::Parser.parse(text, "spec.wat"))
 end
 
+# Seconds of the processor that the block takes.
+private def effort(& : ->) : Float64
+  before = Process.times.utime
+  yield
+  Process.times.utime - before
+end
+
 describe Awsm::Component::Validator do
   it "keeps the names of resources through instantiation" do
     exports = validate(<<-WAT).type.exports["i"].as(Types::InstanceType).exports
@@ -111,5 +118,24 @@ describe Awsm::Component::Validator do
       validate(%[(component #{resource} (import "s" (type $s (eq $r))) (import "f" (func (param "x" (borrow $s)))))])
     end
     validate(%[(component (import "r" (type $r (sub resource))) (import "s" (type $s (eq $r))) (import "f" (func (param "x" (borrow $s)))))])
+  end
+
+  it "takes time in proportion to the size of a component" do
+    count = 20_000
+    resources = String.build do |text|
+      count.times { |index| text << %[(import "a#{index}" (type (sub resource)))] }
+      count.times { |index| text << %[(import "b#{index}" (type (eq #{count - 1})))] }
+    end
+    union = String.build do |text|
+      count.times { text << "(type (resource (rep i32)))" }
+      count.times { |index| text << "(type (own #{index}))" }
+      text << "(type (union"
+      count.times { |index| text << %[ (case "c#{index}" #{count + index})] }
+      text << "))"
+    end
+    {resources, union}.each do |definitions|
+      component = Awsm::Component::Text::Parser.parse("(component #{definitions})")
+      effort { Awsm::Component::Validator.validate(component) }.should be < 5
+    end
   end
 end

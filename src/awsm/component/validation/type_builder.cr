@@ -71,14 +71,20 @@ module Awsm::Component::Validation
 
     # The case of a union is told from the value alone.
     private def check_union(type : Types::UnionType) : Nil
+      seen = Kinds::None
+      resources = Set(Types::ResourceType).new
       type.cases.each_with_index do |item, i|
-        case item.type
+        case case_type = item.type
         when Types::UnionType, Types::OptionType, Types::ResultType
-          fail("union case `#{item.name}` cannot have type #{item.type}")
+          fail("union case `#{item.name}` cannot have type #{case_type}")
+        when Types::HandleType
+          next if resources.add?(case_type.resource)
+        else
+          kinds = kinds(case_type)
+          next seen |= kinds if (seen & kinds).none?
         end
-        type.cases.each(within: i + 1..) do |other|
-          fail("union cases `#{item.name}` and `#{other.name}` are not distinguishable") unless distinguishable?(item.type, other.type)
-        end
+        other = type.cases.first(i).find! { |earlier| !distinguishable?(earlier.type, item.type) }
+        fail("union cases `#{other.name}` and `#{item.name}` are not distinguishable")
       end
     end
 
@@ -181,7 +187,7 @@ module Awsm::Component::Validation
       in AST::ValueExtern
         if index = type.bound.equal_to
           fail("unknown value #{index}: value index out of bounds") if index >= scope.values.size
-          Types::ValueEntity.new(scope.values[index].type)
+          Types::ValueEntity.new(scope.values[index].type, index)
         else
           Types::ValueEntity.new(scope.resolve(type.bound.type) || fail("value import has no type"))
         end

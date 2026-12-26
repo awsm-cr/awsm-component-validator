@@ -47,6 +47,8 @@ module Awsm::Component::Validation
     getter import_names = {} of String => AST::ExternName
     getter export_names = {} of String => AST::ExternName
     getter imported_resources = [] of Types::ResourceType
+    # The first of them, for looking them up.
+    @known_resources = Set(Types::ResourceType).new
 
     # Resource types introduced by export declarations.
     getter defined_resources = [] of Types::ResourceType
@@ -252,7 +254,7 @@ module Awsm::Component::Validation
       @import_weight += weigh(entity)
       Types.check_weight(@import_weight)
       # Whoever provides an import could not know a resource that the component defines.
-      if @kind.component? && !fresh && entity.is_a?(Types::TypeEntity) && (type = entity.type).is_a?(Types::ResourceType) && !@imported_resources.includes?(type)
+      if @kind.component? && !fresh && entity.is_a?(Types::TypeEntity) && (type = entity.type).is_a?(Types::ResourceType) && !imported?(type)
         fail("local resource type found in imports")
       end
       entity = introduce(name.name, entity, fresh, @imported_resources)
@@ -313,6 +315,14 @@ module Awsm::Component::Validation
       resources.concat(replacements.values)
       exports = type.substitute(Types::Substitution.new(keep_aliases: true) { |resource| replacements[resource]? || resource }).exports
       Types::InstanceType.new(exports, export_names: type.export_names)
+    end
+
+    private def imported?(type : Types::ResourceType) : Bool
+      while resource = @imported_resources[@known_resources.size]?
+        # It is new, so the set grows.
+        @known_resources << resource
+      end
+      @known_resources.includes?(type)
     end
 
     private def describe(entity : Types::Entity) : String
