@@ -45,37 +45,6 @@ jobs:
           crystal: latest
       - run: crystal tool format --check
 
-  # The test suite needs a runtime, so this runs the gate of awsm-component-runtime
-  # with this version of the shard.
-  conformance:
-    name: Component Model test suite
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          path: awsm-component-validator
-      - uses: actions/checkout@v4
-        with:
-          repository: awsm-cr/awsm-component-runtime
-          path: awsm-component-runtime
-      - uses: crystal-lang/install-crystal@v1
-        with:
-          crystal: latest
-      - uses: bytecodealliance/actions/wasm-tools/setup@v1
-        with:
-          version: 1.264.0
-      - name: Run the gate
-        working-directory: awsm-component-runtime
-        run: |
-          printf 'dependencies:\n  awsm-component-validator:\n    path: ../awsm-component-validator\n' > shard.override.yml
-          shards install
-          crystal build conformance/wast_runner.cr -o wast_runner
-          crystal build conformance/run.cr -o run_suite
-          for form in binary reencode source printed print; do
-            ./run_suite ./wast_runner --form "$form" -v
-          done
-
   conformance:
     uses: awsm-cr/awsm-component-runtime/.github/workflows/conformance.yml@main
     with:
