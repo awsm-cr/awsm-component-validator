@@ -8,6 +8,7 @@ Validator for components of the **WebAssembly Component Model** in pure Crystal.
 dependencies:
   awsm-component-validator:
     github: awsm-cr/awsm-component-validator
+    version: ~> 0.1.0
 ```
 
 ## Usage
